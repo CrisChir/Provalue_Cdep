@@ -76,7 +76,14 @@ The dataset viewer on the Hub may display `DatasetGenerationError` with the mess
 
 ## Why the dataset is sharded
 
-The scraped folder holds roughly four files per clip (about 60,000 files), which cannot be hosted as raw files on the Hub: fewer than 100,000 files per repository are recommended, with at most 10,000 files per folder and 50 to 100 files per commit ([Hub storage limits](https://huggingface.co/docs/hub/storage-limits)). The script packs the dataset into WebDataset TAR shards ([Hub recommendation for large media](https://huggingface.co/docs/hub/en/datasets-adding)), reducing the repository to a few hundred files of a few hundred MB each, streamable with `datasets` and readable with plain `tarfile`.
+The scraped folder holds roughly four files per clip (about 60,000 files), which cannot be hosted as raw files on the Hub: fewer than 100,000 files per repository are recommended, with at most 10,000 files per folder and 50 to 100 files per commit ([Hub storage limits](https://huggingface.co/docs/hub/storage-limits)). The script packs the dataset into WebDataset TAR shards ([Hub recommendation for large media](https://huggingface.co/docs/hub/en/datasets-adding)), reducing the repository to a few hundred files of a few hundred MB each, readable with plain `tarfile` and streamable directly over HTTPS. The repository notebooks use a small standard-library reader; the `datasets` WebDataset loader also works, but since `datasets` 4.0 it requires `torchcodec` and FFmpeg to decode the audio and video columns.
+
+### If a notebook fails with `No module named 'torchcodec'`
+
+This error is raised by `load_dataset("webdataset", ...)` when the installed `datasets` library is 4.0 or newer: audio and video decoding moved from `soundfile` to `torchcodec`, which must be installed together with FFmpeg (versions 4 to 7). Two options:
+
+- Keep using `datasets`: run `pip install torchcodec` (and install FFmpeg if the import still fails).
+- Use the repository notebooks as published: they fetch the raw members directly from the shards over HTTPS with the standard library and do not depend on `datasets` at all. Run `git pull` and re-run the notebook.
 
 ## Licence and attribution
 
