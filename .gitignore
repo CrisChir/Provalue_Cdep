@@ -1,0 +1,6 @@
+.ipynb_checkpoints/
+__pycache__/
+*.pyc
+provalue_cdep_hf_staging/
+provalue_cdep_local/
+*.tar
