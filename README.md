@@ -68,6 +68,10 @@ python scripts/upload_to_huggingface.py \
 
 Both upload modes can be interrupted at any moment; re-running the same command resumes from where it stopped.
 
+### If the Hub dataset viewer shows a generation error
+
+The dataset viewer on the Hub may display `DatasetGenerationError` with the message `int() argument must be a string, a bytes-like object or a real number, not 'NoneType'`. This is a known Hugging Face infrastructure defect that affects every WebDataset/TAR dataset converted after 16 June 2026 ([dataset-viewer issue #3425](https://github.com/huggingface/dataset-viewer/issues/3425)); it is not caused by the packaged shards. Downloads, `load_dataset(...)` (including streaming) and the `webdataset` pipeline are unaffected. Once the upstream fix is deployed, open the dataset page and press **Refresh** to regenerate the preview.
+
 ## Why the dataset is sharded
 
 The scraped folder holds roughly four files per clip (about 60,000 files), which cannot be hosted as raw files on the Hub: fewer than 100,000 files per repository are recommended, with at most 10,000 files per folder and 50 to 100 files per commit ([Hub storage limits](https://huggingface.co/docs/hub/storage-limits)). The script packs the dataset into WebDataset TAR shards ([Hub recommendation for large media](https://huggingface.co/docs/hub/en/datasets-adding)), reducing the repository to a few hundred files of a few hundred MB each, streamable with `datasets` and readable with plain `tarfile`.
