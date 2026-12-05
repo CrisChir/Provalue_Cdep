@@ -181,7 +181,7 @@ exploration, streaming both splits, local shard extraction and training recipes.
 
 ## Intended use and limitations
 
-- Romanian speech-to-text fine-tuning (24 kHz mono audio paired with transcripts).
+- Romanian speech-to-text fine-tuning (24 kHz stereo audio paired with transcripts; mix down to mono for mono-only models).
 - Deepfake detection: authentic ("real") footage of public speakers. Any synthetic
   samples used alongside must be clearly labelled as artificially generated.
 - Non-commercial use only; the transcripts are automatic and may contain errors.

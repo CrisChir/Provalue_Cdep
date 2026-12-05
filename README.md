@@ -22,7 +22,7 @@
 
 | Modality | Format | Details |
 |----------|--------|---------|
-| Audio | WAV | 24 kHz, 16-bit PCM, mono, 30-second clips |
+| Audio | WAV | 24 kHz, 16-bit PCM, stereo (2 channels), 30-second clips |
 | Transcript | TXT | Romanian, generated with faster-whisper (medium model) |
 | Video | MP4 | 30-second clip matching the audio segment |
 | Face thumbnail | JPEG | Crop of the first detected face in the segment |

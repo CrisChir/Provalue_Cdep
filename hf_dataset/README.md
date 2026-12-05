@@ -32,7 +32,7 @@ ProvalueCDEP is a multimodal corpus of Romanian parliamentary speech derived fro
 
 | Modality | Format | Details |
 |----------|--------|---------|
-| Audio | WAV | 24 kHz, 16-bit PCM, mono, 30-second clips |
+| Audio | WAV | 24 kHz, 16-bit PCM, stereo (2 channels), 30-second clips |
 | Transcript | TXT | Romanian, generated with faster-whisper (medium model) |
 | Video | MP4 | 30-second clip matching the audio segment |
 | Face thumbnail | JPEG | Crop of the first detected face in the segment |
@@ -99,7 +99,7 @@ The project repository contains a complete usage notebook covering metadata expl
 
 ## Intended use and limitations
 
-- Romanian speech-to-text fine-tuning (24 kHz mono audio paired with transcripts).
+- Romanian speech-to-text fine-tuning (24 kHz stereo audio paired with transcripts; mix down to mono for mono-only models).
 - Deepfake detection: authentic ("real") footage of public speakers. Any synthetic samples used alongside must be clearly labelled as artificially generated.
 - Non-commercial use only; the transcripts are automatic and may contain errors.
 - The recordings feature public figures in public sessions; avoid individual profiling and respect GDPR data-minimisation principles in downstream projects.
