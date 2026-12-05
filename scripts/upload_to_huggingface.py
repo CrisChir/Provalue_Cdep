@@ -757,15 +757,20 @@ def upload(staging_root: Path, repo_id: str, token: str | None, mode: str = "bat
 
     print("[hub] verifying repository contents.")
     remote_files = set(api.list_repo_files(repo_id=repo_id, repo_type="dataset"))
-    local_files = {str(p.relative_to(staging_root)) for p in staging_root.rglob("*") if p.is_file()}
+    # Ignore the client's internal state folder (created by upload_large_folder).
+    local_files = {
+        str(p.relative_to(staging_root))
+        for p in staging_root.rglob("*")
+        if p.is_file() and ".cache" not in p.parts
+    }
     missing = sorted(local_files - remote_files)
     if missing:
-        print(f"[warn] {len(missing)} staged files missing on the Hub; re-run this script to resume.")
+        print(f"[warn] {len(missing)} staged file(s) missing on the Hub; re-run this script to resume.")
         for name in missing[:10]:
             print(f"  - {name}")
     else:
-        print(f"[ok] all {len(local_files)} files present on the Hub.")
-    print(f"[done] dataset published: https://huggingface.co/datasets/{repo_id}")
+        print(f"[ok] all {len(local_files)} staged file(s) present on the Hub.")
+        print(f"[done] dataset published: https://huggingface.co/datasets/{repo_id}")
 
 
 # ---------------------------------------------------------------------------
