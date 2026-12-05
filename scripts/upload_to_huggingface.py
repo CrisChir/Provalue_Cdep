@@ -29,6 +29,14 @@ Usage (run on the server that hosts the dataset):
     python upload_to_huggingface.py \
         --dataset-dir /home/cristic/fine_tuned_deepfake_detector/Emilia_Dataset_15k_24kHz \
         --repo-id Bgeorge/ProvalueCdep                 # pack and upload (resumable)
+
+If the parallel upload is rate-limited by the Hub (HTTP 429), switch to the gentle
+sequential mode; both modes are resumable and skip already-uploaded files:
+
+    python upload_to_huggingface.py \
+        --dataset-dir /home/cristic/fine_tuned_deepfake_detector/Emilia_Dataset_15k_24kHz \
+        --repo-id Bgeorge/ProvalueCdep \
+        --upload-only --upload-mode sequential
 """
 
 from __future__ import annotations
@@ -653,7 +661,70 @@ def print_report(report: ValidationReport, args: argparse.Namespace) -> None:
 # ---------------------------------------------------------------------------
 
 
-def upload(staging_root: Path, repo_id: str, token: str | None) -> None:
+def upload_sequential(
+    api,
+    staging_root: Path,
+    repo_id: str,
+    max_attempts: int = 5,
+    pause_between_files: float = 2.0,
+) -> None:
+    """Upload staged files one at a time, minimising request pressure on the Hub.
+
+    This is the recommended fallback when the parallel mode (upload_large_folder)
+    hits HTTP 429 rate limits on the preupload endpoint: a single request is in
+    flight at any moment, with generous backoff on failure. Files already on the
+    Hub are skipped, so the run can be interrupted and resumed at any time.
+    """
+    staged = sorted(p for p in staging_root.rglob("*") if p.is_file() and ".cache" not in p.parts)
+    total_bytes = sum(p.stat().st_size for p in staged)
+    print(f"[sequential] {len(staged)} staged files, {human(total_bytes)} in total.")
+
+    remote_files: set[str] = set()
+    for attempt in range(1, max_attempts + 1):
+        try:
+            remote_files = set(api.list_repo_files(repo_id=repo_id, repo_type="dataset"))
+            break
+        except Exception as exc:
+            wait = 60 * attempt
+            print(f"[sequential] listing repository failed ({exc}); retry {attempt}/{max_attempts} in {wait}s.")
+            time.sleep(wait)
+    else:
+        raise SystemExit("Could not list repository files after several retries. Check the token and network.")
+
+    uploaded = 0
+    failed = 0
+    for index, path in enumerate(staged, start=1):
+        rel = path.relative_to(staging_root).as_posix()
+        if rel in remote_files:
+            print(f"[{index}/{len(staged)}] {rel}: already on the Hub, skipping.")
+            continue
+        for attempt in range(1, max_attempts + 1):
+            try:
+                api.upload_file(
+                    path_or_fileobj=str(path),
+                    path_in_repo=rel,
+                    repo_id=repo_id,
+                    repo_type="dataset",
+                )
+                uploaded += 1
+                print(f"[{index}/{len(staged)}] {rel}: uploaded.")
+                break
+            except Exception as exc:
+                print(f"[{index}/{len(staged)}] {rel}: attempt {attempt}/{max_attempts} failed ({exc}).")
+                if attempt == max_attempts:
+                    failed += 1
+                    print(f"[warn] {rel}: giving up for now; re-run this script to resume from here.")
+                else:
+                    wait = 60 * attempt
+                    print(f"[sequential] retrying in {wait}s.")
+                    time.sleep(wait)
+        time.sleep(pause_between_files)
+
+    print(f"[sequential] finished: {uploaded} uploaded, {failed} failed this run "
+          f"({len(staged) - uploaded - failed} skipped as already present).")
+
+
+def upload(staging_root: Path, repo_id: str, token: str | None, mode: str = "batch") -> None:
     try:
         from huggingface_hub import HfApi
     except ImportError as exc:
@@ -676,9 +747,13 @@ def upload(staging_root: Path, repo_id: str, token: str | None) -> None:
     print(f"[hub] ensuring repository {repo_id} exists (dataset).")
     api.create_repo(repo_id=repo_id, repo_type="dataset", exist_ok=True)
 
-    print(f"[hub] uploading {staging_root} with resumable upload_large_folder.")
-    print("[hub] already-uploaded files are skipped automatically; re-run on failure.")
-    api.upload_large_folder(repo_id=repo_id, folder_path=str(staging_root), repo_type="dataset")
+    if mode == "sequential":
+        print(f"[hub] sequential upload of {staging_root} (one file at a time).")
+        upload_sequential(api, staging_root, repo_id)
+    else:
+        print(f"[hub] uploading {staging_root} with resumable upload_large_folder.")
+        print("[hub] already-uploaded files are skipped automatically; re-run on failure.")
+        api.upload_large_folder(repo_id=repo_id, folder_path=str(staging_root), repo_type="dataset")
 
     print("[hub] verifying repository contents.")
     remote_files = set(api.list_repo_files(repo_id=repo_id, repo_type="dataset"))
@@ -726,6 +801,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--dry-run", action="store_true", help="Print the validation report and packing plan, then exit.")
     parser.add_argument("--build-only", action="store_true", help="Stage shards and metadata without uploading.")
     parser.add_argument("--upload-only", action="store_true", help="Upload an existing staging directory without rebuilding.")
+    parser.add_argument(
+        "--upload-mode",
+        choices=("batch", "sequential"),
+        default="batch",
+        help="batch: resumable parallel upload_large_folder (default). sequential: one file at a "
+             "time, the fallback when the Hub rate-limits the parallel mode with HTTP 429.",
+    )
     parser.add_argument("--strict", action="store_true", help="Abort if any WAV referenced by the manifest is missing.")
     parser.add_argument(
         "--token-env",
@@ -792,7 +874,7 @@ def main() -> None:
     if not token:
         print(f"[note] environment variable {args.token_env} is not set; huggingface_hub will "
               "fall back to a previously stored login (huggingface-cli login).")
-    upload(staging_root, args.repo_id, token)
+    upload(staging_root, args.repo_id, token, mode=args.upload_mode)
 
 
 if __name__ == "__main__":

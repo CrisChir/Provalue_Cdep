@@ -53,6 +53,21 @@ python scripts/upload_to_huggingface.py \
 
 The token is read from the environment and is never stored in the repository. Rotate it once the migration is complete.
 
+### If the upload is rate-limited (HTTP 429)
+
+The Hub sometimes throttles the parallel batch upload (`HTTP 429` lines and long retry waits). This is a known Hub-side rate limit, and nothing is lost: the run is resumable and already-hashed or already-uploaded files are skipped. If it persists, interrupt the run with `Ctrl+C`, upgrade the client and continue with the gentle sequential mode, which keeps a single request in flight at a time:
+
+```bash
+pip install -U huggingface_hub
+
+python scripts/upload_to_huggingface.py \
+    --dataset-dir /home/cristic/fine_tuned_deepfake_detector/Emilia_Dataset_15k_24kHz \
+    --repo-id Bgeorge/ProvalueCdep \
+    --upload-only --upload-mode sequential
+```
+
+Both upload modes can be interrupted at any moment; re-running the same command resumes from where it stopped.
+
 ## Why the dataset is sharded
 
 The scraped folder holds roughly four files per clip (about 60,000 files), which cannot be hosted as raw files on the Hub: fewer than 100,000 files per repository are recommended, with at most 10,000 files per folder and 50 to 100 files per commit ([Hub storage limits](https://huggingface.co/docs/hub/storage-limits)). The script packs the dataset into WebDataset TAR shards ([Hub recommendation for large media](https://huggingface.co/docs/hub/en/datasets-adding)), reducing the repository to a few hundred files of a few hundred MB each, streamable with `datasets` and readable with plain `tarfile`.
